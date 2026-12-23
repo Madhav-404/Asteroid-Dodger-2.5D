@@ -14,17 +14,33 @@ const hud = {
     wave: document.getElementById('waveVal'),
     lives: document.getElementById('livesVal'),
     shield: document.getElementById('shieldVal'),
+    gun: document.getElementById('gunVal'),
     record: document.getElementById('recordVal')
 };
 
-// 2.5D Perspective Constants
-const W = canvas.width;
-const H = canvas.height;
-const VP_X = W / 2;
-const VP_Y = H * 0.36; // Vanishing point height
-const FOV = 320;
-const FLOOR_Y = 260;
-const MAX_Z = 1500;
+// 2.5D Perspective Constants (dynamically scaled to full screen)
+let W = window.innerWidth;
+let H = window.innerHeight;
+let VP_X = W / 2;
+let VP_Y = H * 0.38; // Vanishing point height
+const BASE_FOV = 225; // Wider angle FOV for stronger speed sensation
+let currentFov = BASE_FOV;
+let FLOOR_Y = 260;
+const MAX_Z = 1600;
+const GRID_HALF_W = 1400;
+
+function resizeCanvas() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W;
+    canvas.height = H;
+    VP_X = W / 2;
+    VP_Y = H * 0.38;
+    FLOOR_Y = 260;
+}
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
 
 // Difficulty presets
 const DIFFICULTIES = {
@@ -60,19 +76,22 @@ const player = {
     tilt: 0,
     radius: 34,
     shield: false,
-    invuln: 0
+    invuln: 0,
+    gunTime: 0,
+    fireCooldown: 0
 };
 
 // Entities
 let stars = [];
 let obstacles = [];
 let powerups = [];
+let lasers = [];
 let particles = [];
 
 // Project 3D world coordinates (x, y, z) to 2D canvas coordinates
 function project(x, y, z) {
-    const safeZ = Math.max(z, -FOV + 10);
-    const scale = FOV / (FOV + safeZ);
+    const safeZ = Math.max(z, -currentFov + 10);
+    const scale = (currentFov / (currentFov + safeZ)) * (Math.min(W, H * 1.6) / 860);
     return {
         x: VP_X + x * scale,
         y: VP_Y + y * scale,
@@ -125,16 +144,27 @@ function spawnAsteroid() {
 }
 
 function spawnPowerup() {
-    const kind = Math.random() < 0.45 ? 'shield' : 'core';
+    const roll = Math.random();
+    const kind = roll < 0.36 ? 'gun' : (roll < 0.68 ? 'shield' : 'core');
     powerups.push({
         type: 'powerup',
         kind,
-        x: (Math.random() - 0.5) * 660,
-        y: -70 + Math.random() * 240,
+        x: (Math.random() - 0.5) * 860,
+        y: -90 + Math.random() * 270,
         z: MAX_Z,
-        radius: 26,
+        radius: 28,
         pulse: 0
     });
+}
+
+function fireLasers() {
+    const wingOffset = 28;
+    const speedZ = 1850;
+    lasers.push(
+        { x: player.x - wingOffset, y: player.y + 4, z: player.z + 25, vz: speedZ },
+        { x: player.x + wingOffset, y: player.y + 4, z: player.z + 25, vz: speedZ }
+    );
+    player.fireCooldown = 0.16;
 }
 
 function createExplosion(x, y, z, color, count = 18) {
@@ -163,6 +193,13 @@ function updateHUD() {
     hud.lives.textContent = '♥'.repeat(Math.max(0, lives)) || '—';
     hud.shield.textContent = player.shield ? 'ACTIVE' : 'OFF';
     hud.shield.style.color = player.shield ? '#38bdf8' : '#94a3b8';
+    if (player.gunTime > 0) {
+        hud.gun.textContent = `${player.gunTime.toFixed(1)}s`;
+        hud.gun.style.color = '#fb923c';
+    } else {
+        hud.gun.textContent = 'OFF';
+        hud.gun.style.color = '#94a3b8';
+    }
 }
 
 function startGame() {
@@ -172,8 +209,9 @@ function startGame() {
     wave = 1;
     lives = cfg.maxLives;
     speed = cfg.baseSpeed;
+    currentFov = BASE_FOV;
     spawnTimer = 0.5;
-    powerupTimer = 7;
+    powerupTimer = 5.5;
     shakeTime = 0;
 
     player.x = 0;
@@ -183,9 +221,12 @@ function startGame() {
     player.tilt = 0;
     player.shield = false;
     player.invuln = 0;
+    player.gunTime = 0;
+    player.fireCooldown = 0;
 
     obstacles = [];
     powerups = [];
+    lasers = [];
     particles = [];
     state = 'playing';
 
@@ -299,16 +340,21 @@ function update(dt) {
     // Wave & speed scaling
     score += dt * (22 + wave * 4);
     wave = 1 + Math.floor(score / 400);
-    speed = cfg.baseSpeed + (wave - 1) * 55;
+    speed = cfg.baseSpeed + (wave - 1) * 58;
+    // Dynamic wide-angle FOV effect as speed rises
+    const targetFov = Math.max(155, BASE_FOV - Math.max(0, speed - 480) * 0.14);
+    currentFov += (targetFov - currentFov) * Math.min(1, dt * 4);
     gridOffset = (gridOffset + speed * dt) % 120;
 
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+    if (player.gunTime > 0) player.gunTime = Math.max(0, player.gunTime - dt);
+    if (player.fireCooldown > 0) player.fireCooldown = Math.max(0, player.fireCooldown - dt);
 
-    // Arrow Key Controls with smooth acceleration & 2.5D banking
-    const accel = 1800;
-    const maxVel = 460;
-    const drag = 0.86;
+    // Snappy, high-sensitivity Arrow Key Controls
+    const accel = 3800;
+    const maxVel = 820;
+    const drag = 0.80;
 
     if (keys['ArrowLeft']) player.vx -= accel * dt;
     if (keys['ArrowRight']) player.vx += accel * dt;
@@ -320,9 +366,14 @@ function update(dt) {
     player.vx = Math.max(-maxVel, Math.min(maxVel, player.vx));
     player.vy = Math.max(-maxVel, Math.min(maxVel, player.vy));
 
-    player.x = Math.max(-380, Math.min(380, player.x + player.vx * dt));
-    player.y = Math.max(-120, Math.min(200, player.y + player.vy * dt));
-    player.tilt += ((player.vx / maxVel) * 0.45 - player.tilt) * Math.min(1, dt * 12);
+    player.x = Math.max(-520, Math.min(520, player.x + player.vx * dt));
+    player.y = Math.max(-160, Math.min(220, player.y + player.vy * dt));
+    player.tilt += ((player.vx / maxVel) * 0.52 - player.tilt) * Math.min(1, dt * 18);
+
+    // Fire Blaster with Space when equipped
+    if (keys['Space'] && player.gunTime > 0 && player.fireCooldown <= 0) {
+        fireLasers();
+    }
 
     // Move Stars
     for (const s of stars) {
@@ -390,12 +441,15 @@ function update(dt) {
         p.z -= speed * 0.85 * dt;
         p.pulse += dt * 6;
 
-        if (Math.abs(p.z - player.z) < 50) {
+        if (Math.abs(p.z - player.z) < 55) {
             const dist = Math.hypot(p.x - player.x, p.y - player.y);
-            if (dist < p.radius + player.radius + 10) {
+            if (dist < p.radius + player.radius + 14) {
                 if (p.kind === 'shield') {
                     player.shield = true;
                     createExplosion(p.x, p.y, p.z, '#38bdf8', 16);
+                } else if (p.kind === 'gun') {
+                    player.gunTime = Math.min(15, player.gunTime + 10);
+                    createExplosion(p.x, p.y, p.z, '#fb923c', 18);
                 } else {
                     score += 150;
                     createExplosion(p.x, p.y, p.z, '#facc15', 16);
@@ -406,6 +460,31 @@ function update(dt) {
         }
 
         if (p.z < -100) powerups.splice(i, 1);
+    }
+
+    // Update Laser Bolts & Destroy Asteroids
+    for (let i = lasers.length - 1; i >= 0; i--) {
+        const b = lasers[i];
+        b.z += b.vz * dt;
+        let hit = false;
+
+        for (let j = obstacles.length - 1; j >= 0; j--) {
+            const a = obstacles[j];
+            if (Math.abs(b.z - a.z) < 85) {
+                const dist = Math.hypot(b.x - a.x, b.y - a.y);
+                if (dist < a.radius + 18) {
+                    createExplosion(a.x, a.y, a.z, '#fb923c', 22);
+                    obstacles.splice(j, 1);
+                    score += 40;
+                    dodged++;
+                    shakeTime = Math.max(shakeTime, 0.08);
+                    hit = true;
+                    break;
+                }
+            }
+        }
+
+        if (hit || b.z > MAX_Z) lasers.splice(i, 1);
     }
 
     // Update Particles
@@ -438,13 +517,18 @@ function drawBackgroundAndGrid() {
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, W, H);
 
-    // 3D Starfield
+    // 3D Starfield with warp-speed streaks
+    const streakFactor = Math.min(1.8, speed / 540);
     for (const s of stars) {
         const p = project(s.x, s.y, s.z);
-        const alpha = Math.max(0.1, 1 - s.z / MAX_Z);
-        const size = Math.max(1, p.scale * 3.5);
-        ctx.fillStyle = `rgba(224, 242, 254, ${alpha})`;
-        ctx.fillRect(p.x, p.y, size, size);
+        const tail = project(s.x, s.y, s.z + 55 * streakFactor);
+        const alpha = Math.max(0.12, 1 - s.z / MAX_Z);
+        ctx.strokeStyle = `rgba(224, 242, 254, ${alpha})`;
+        ctx.lineWidth = Math.max(1, p.scale * 2.4);
+        ctx.beginPath();
+        ctx.moveTo(tail.x, tail.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
     }
 
     // 2.5D Perspective Floor Grid
@@ -453,7 +537,7 @@ function drawBackgroundAndGrid() {
     ctx.lineWidth = 1;
 
     // Longitudinal lines
-    for (let x = -900; x <= 900; x += 150) {
+    for (let x = -GRID_HALF_W; x <= GRID_HALF_W; x += 150) {
         const far = project(x, FLOOR_Y, MAX_Z);
         const near = project(x, FLOOR_Y, 0);
         ctx.beginPath();
@@ -464,8 +548,8 @@ function drawBackgroundAndGrid() {
 
     // Latitudinal moving lines
     for (let z = MAX_Z - gridOffset; z > 0; z -= 120) {
-        const left = project(-900, FLOOR_Y, z);
-        const right = project(900, FLOOR_Y, z);
+        const left = project(-GRID_HALF_W, FLOOR_Y, z);
+        const right = project(GRID_HALF_W, FLOOR_Y, z);
         ctx.strokeStyle = `rgba(99, 102, 241, ${Math.max(0.05, (1 - z / MAX_Z) * 0.42)})`;
         ctx.beginPath();
         ctx.moveTo(left.x, left.y);
@@ -517,21 +601,52 @@ function drawAsteroid(a) {
 function drawPowerup(item) {
     const p = project(item.x, item.y, item.z);
     const r = item.radius * p.scale * (1 + Math.sin(item.pulse) * 0.12);
-    const color = item.kind === 'shield' ? '#38bdf8' : '#facc15';
+    const color = item.kind === 'shield' ? '#38bdf8' : (item.kind === 'gun' ? '#fb923c' : '#facc15');
 
     ctx.save();
     ctx.translate(p.x, p.y);
-    ctx.shadowBlur = 16;
+    ctx.shadowBlur = 18;
     ctx.shadowColor = color;
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(0, 0, Math.max(2, r), 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(-r * 0.25, -r * 0.25, Math.max(1, r * 0.3), 0, Math.PI * 2);
-    ctx.fill();
+    if (item.kind === 'gun') {
+        // Inner crosshair/blaster glyph
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-r * 0.55, -r * 0.16, r * 1.1, r * 0.32);
+        ctx.fillRect(-r * 0.16, -r * 0.55, r * 0.32, r * 1.1);
+    } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-r * 0.25, -r * 0.25, Math.max(1, r * 0.3), 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+function drawLasers() {
+    ctx.save();
+    for (const b of lasers) {
+        const front = project(b.x, b.y, b.z + 70);
+        const back = project(b.x, b.y, b.z);
+        ctx.strokeStyle = '#fb923c';
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = '#fb923c';
+        ctx.lineWidth = Math.max(2, back.scale * 7);
+        ctx.beginPath();
+        ctx.moveTo(back.x, back.y);
+        ctx.lineTo(front.x, front.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fff7ed';
+        ctx.lineWidth = Math.max(1, back.scale * 2.5);
+        ctx.beginPath();
+        ctx.moveTo(back.x, back.y);
+        ctx.lineTo(front.x, front.y);
+        ctx.stroke();
+    }
     ctx.restore();
 }
 
@@ -598,6 +713,16 @@ function drawPlayerShip() {
     ctx.ellipse(0, -10 * s, 5 * s, 11 * s, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // Active Wingtip Blaster Cannons
+    if (player.gunTime > 0) {
+        ctx.fillStyle = '#fb923c';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#fb923c';
+        ctx.fillRect(-34 * s, -12 * s, 6 * s, 20 * s);
+        ctx.fillRect(28 * s, -12 * s, 6 * s, 20 * s);
+        ctx.shadowBlur = 0;
+    }
+
     // Active Shield Dome
     if (player.shield) {
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
@@ -646,6 +771,7 @@ function render() {
         else if (obj.type === 'player' && state !== 'menu') drawPlayerShip();
     }
 
+    drawLasers();
     drawParticles();
     ctx.restore();
 }
@@ -670,11 +796,11 @@ function loop(now) {
     requestAnimationFrame(loop);
 }
 
-// Keyboard Controls (Arrow Keys + Pause)
+// Keyboard Controls (Arrow Keys + Space Blaster + Pause)
 window.addEventListener('keydown', (e) => {
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
         e.preventDefault(); // Prevent page scrolling
-        keys[e.key] = true;
+        keys[e.key === ' ' ? 'Space' : e.key] = true;
     }
     if (e.key.toLowerCase() === 'p') {
         if (state === 'playing') {
@@ -689,7 +815,8 @@ window.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('keyup', (e) => {
-    if (keys[e.key]) keys[e.key] = false;
+    const k = e.key === ' ' ? 'Space' : e.key;
+    if (keys[k]) keys[k] = false;
 });
 
 // UI Button Events
