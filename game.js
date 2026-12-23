@@ -56,58 +56,21 @@ let previousScreen = 'start';
 const characterImg = new Image();
 characterImg.src = 'character.png';
 
-// YouTube Background Music (Crazy Frog - Axel F: k85mRPqvMbE)
-const YT_VIDEO_ID = 'k85mRPqvMbE';
-let ytPlayer = null;
-let ytReady = false;
+// Background Music (local MP3)
+const bgMusic = new Audio('music.mp3');
+bgMusic.loop = true;
+bgMusic.volume = 0.6;
+bgMusic.preload = 'auto';
 let musicEnabled = true;
 const musicToggleBtn = document.getElementById('musicToggleBtn');
 
-window.onYouTubeIframeAPIReady = function () {
-    ytPlayer = new YT.Player('ytPlayer', {
-        height: '1',
-        width: '1',
-        videoId: YT_VIDEO_ID,
-        playerVars: {
-            autoplay: 0,
-            controls: 0,
-            disablekb: 1,
-            fs: 0,
-            loop: 1,
-            playlist: YT_VIDEO_ID,
-            modestbranding: 1,
-            playsinline: 1,
-            rel: 0
-        },
-        events: {
-            onReady: () => {
-                ytReady = true;
-                ytPlayer.setVolume(60);
-                if (state === 'playing' && musicEnabled) {
-                    ytPlayer.playVideo();
-                }
-            },
-            onStateChange: (e) => {
-                if (e.data === YT.PlayerState.ENDED && musicEnabled && state === 'playing') {
-                    ytPlayer.seekTo(0);
-                    ytPlayer.playVideo();
-                }
-            }
-        }
-    });
-};
-
 function syncMusic() {
-    if (!ytReady || !ytPlayer) return;
-    try {
-        if (musicEnabled && state === 'playing') {
-            ytPlayer.unMute();
-            ytPlayer.playVideo();
-        } else {
-            ytPlayer.pauseVideo();
-        }
-    } catch {
-        // Ignore player state errors before user interaction
+    if (musicEnabled && state === 'playing') {
+        bgMusic.play().catch(() => {
+            // Browser blocked autoplay until next user interaction
+        });
+    } else {
+        bgMusic.pause();
     }
 }
 
@@ -298,6 +261,7 @@ function startGame() {
     particles = [];
     state = 'playing';
 
+    bgMusic.currentTime = 0;
     showScreen(null);
     updateHUD();
     syncMusic();
@@ -885,6 +849,7 @@ document.querySelectorAll('.diff-btn').forEach(btn => {
 
 document.getElementById('startBtn').addEventListener('click', startGame);
 document.getElementById('restartBtn').addEventListener('click', startGame);
+document.getElementById('pauseRestartBtn').addEventListener('click', startGame);
 document.getElementById('resumeBtn').addEventListener('click', () => {
     state = 'playing';
     showScreen(null);
@@ -892,6 +857,11 @@ document.getElementById('resumeBtn').addEventListener('click', () => {
     lastTime = performance.now();
 });
 document.getElementById('quitBtn').addEventListener('click', () => {
+    state = 'menu';
+    showScreen('start');
+    syncMusic();
+});
+document.getElementById('overHomeBtn').addEventListener('click', () => {
     state = 'menu';
     showScreen('start');
     syncMusic();

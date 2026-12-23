@@ -331,14 +331,3 @@ tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
     color: #94a3b8;
     border-color: rgba(148, 163, 184, 0.35);
 }
-
-.yt-hidden {
-    position: fixed;
-    width: 1px;
-    height: 1px;
-    left: -9999px;
-    bottom: 0;
-    opacity: 0;
-    pointer-events: none;
-    overflow: hidden;
-}

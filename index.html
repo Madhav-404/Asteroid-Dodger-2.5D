@@ -78,7 +78,8 @@
                 <p class="subtitle">Press <strong>P</strong> or click Resume to continue.</p>
                 <div class="btn-row">
                     <button id="resumeBtn" class="btn primary">RESUME</button>
-                    <button id="quitBtn" class="btn secondary">ABORT TO MENU</button>
+                    <button id="pauseRestartBtn" class="btn secondary">RESTART</button>
+                    <button id="quitBtn" class="btn secondary">HOME</button>
                 </div>
             </div>
 
@@ -93,7 +94,8 @@
                 </div>
                 <p class="save-status" id="saveStatus">Saving score...</p>
                 <div class="btn-row">
-                    <button id="restartBtn" class="btn primary">PLAY AGAIN</button>
+                    <button id="restartBtn" class="btn primary">RESTART</button>
+                    <button id="overHomeBtn" class="btn secondary">HOME</button>
                     <button id="overBoardBtn" class="btn secondary">LEADERBOARD</button>
                 </div>
             </div>
@@ -127,12 +129,6 @@
     <!-- Floating Music Toggle -->
     <button id="musicToggleBtn" class="music-toggle" type="button" title="Toggle music (M)">♪ Music: ON</button>
 
-    <!-- Hidden YouTube IFrame Player Container -->
-    <div id="ytPlayerWrap" class="yt-hidden" aria-hidden="true">
-        <div id="ytPlayer"></div>
-    </div>
-
-    <script src="https://www.youtube.com/iframe_api"></script>
     <script src="game.js"></script>
 </body>
 </html>
