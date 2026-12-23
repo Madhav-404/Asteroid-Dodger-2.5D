@@ -19,7 +19,7 @@
                 <span class="value" id="waveVal">1</span>
             </div>
             <div class="hud-item">
-                <span class="label">HULL</span>
+                <span class="label">HEART</span>
                 <span class="value hearts" id="livesVal">♥♥♥</span>
             </div>
             <div class="hud-item">
@@ -63,6 +63,7 @@
                     <span><strong>← ↑ ↓ →</strong> Arrow Keys to Fly</span>
                     <span><strong>Space</strong> Fire Blaster</span>
                     <span><strong>P</strong> Pause</span>
+                    <span><strong>M</strong> Music</span>
                 </div>
 
                 <div class="btn-row">
@@ -83,7 +84,7 @@
 
             <!-- 3. Game Over Overlay -->
             <div class="overlay" id="gameOverScreen">
-                <h2 class="danger">HULL BREACHED</h2>
+                <h2 class="danger">OUT OF HEARTS</h2>
                 <div class="rank-badge" id="rankBadge">RANK A</div>
                 <div class="stats-grid">
                     <div><span>FINAL SCORE</span><strong id="finalScore">0</strong></div>
@@ -123,6 +124,15 @@
         </div>
     </div>
 
+    <!-- Floating Music Toggle -->
+    <button id="musicToggleBtn" class="music-toggle" type="button" title="Toggle music (M)">♪ Music: ON</button>
+
+    <!-- Hidden YouTube IFrame Player Container -->
+    <div id="ytPlayerWrap" class="yt-hidden" aria-hidden="true">
+        <div id="ytPlayer"></div>
+    </div>
+
+    <script src="https://www.youtube.com/iframe_api"></script>
     <script src="game.js"></script>
 </body>
 </html>

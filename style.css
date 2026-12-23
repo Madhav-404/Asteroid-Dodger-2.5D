@@ -303,3 +303,42 @@ th {
 
 tbody tr:nth-child(1) td { color: #facc15; font-weight: 700; }
 tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
+
+/* Floating Music Toggle & Hidden YouTube Player */
+.music-toggle {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 30;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(8, 14, 34, 0.78);
+    color: #e2e8f0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: border-color 0.2s, background 0.2s;
+}
+
+.music-toggle:hover {
+    border-color: #38bdf8;
+    background: rgba(14, 165, 233, 0.28);
+}
+
+.music-toggle.muted {
+    color: #94a3b8;
+    border-color: rgba(148, 163, 184, 0.35);
+}
+
+.yt-hidden {
+    position: fixed;
+    width: 1px;
+    height: 1px;
+    left: -9999px;
+    bottom: 0;
+    opacity: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
