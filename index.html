@@ -1,81 +1,115 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Asteroid Dodger 2.5D</title>
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0B0914">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Crazy Frog Rider 2.5D</title>
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
     <div class="game-wrapper">
-        <!-- Top HUD Bar -->
+        <!-- Top Neon HUD Bar -->
         <header class="hud" id="hud">
             <div class="hud-item">
                 <span class="label">SCORE</span>
                 <span class="value" id="scoreVal">0</span>
             </div>
             <div class="hud-item">
-                <span class="label">SECTOR</span>
-                <span class="value" id="waveVal">1</span>
+                <span class="label">COMBO</span>
+                <span class="value combo" id="comboVal">x1</span>
             </div>
             <div class="hud-item">
                 <span class="label">HEART</span>
                 <span class="value hearts" id="livesVal">♥♥♥</span>
             </div>
-            <div class="hud-item">
+            <div class="hud-item hud-hide-sm">
                 <span class="label">SHIELD</span>
                 <span class="value" id="shieldVal">OFF</span>
             </div>
-            <div class="hud-item">
-                <span class="label">BLASTER</span>
-                <span class="value" id="gunVal">OFF</span>
+            <div class="hud-item hud-nitro-item">
+                <span class="label">NITRO</span>
+                <div class="nitro-bar" aria-label="Nitro fuel">
+                    <div class="nitro-fill" id="nitroFill"></div>
+                </div>
             </div>
-            <div class="hud-item">
-                <span class="label">RECORD</span>
-                <span class="value highlight" id="recordVal">2390 (mady)</span>
+            <div class="hud-item hud-high-item">
+                <span class="label">HIGH SCORE</span>
+                <span class="value highlight" id="highScoreVal">0</span>
+            </div>
+            <div class="hud-actions">
+                <button id="muteBtn" class="hud-icon-btn" type="button" title="Mute / Unmute (M)"
+                    aria-label="Toggle audio">🔊</button>
+                <button id="pauseBtn" class="hud-icon-btn" type="button" title="Pause (P / Esc)"
+                    aria-label="Pause game">⏸</button>
             </div>
         </header>
 
-        <!-- Canvas Container -->
-        <div class="canvas-stage">
-            <canvas id="gameCanvas" width="900" height="580"></canvas>
+        <!-- Full-Screen Canvas Stage -->
+        <div class="canvas-stage" id="canvasStage">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Touch Controls (shown automatically on touch devices during gameplay) -->
+            <div class="touch-controls" id="touchControls" aria-hidden="true">
+                <div class="touch-steer-group">
+                    <button type="button" class="touch-btn steer-btn" id="touchLeftBtn"
+                        aria-label="Steer left">◀</button>
+                    <button type="button" class="touch-btn steer-btn" id="touchRightBtn"
+                        aria-label="Steer right">▶</button>
+                </div>
+                <button type="button" class="touch-btn boost-btn" id="touchBoostBtn" aria-label="Nitro boost">
+                    <span>NITRO</span>
+                    <small id="touchBoostPct">100%</small>
+                </button>
+            </div>
 
             <!-- 1. Start Screen Overlay -->
             <div class="overlay active" id="startScreen">
-                <h1 class="title">ASTEROID DODGER <span>2.5D</span></h1>
-                <p class="subtitle">Navigate the deep-space corridor. Dodge incoming meteors, grab shields &amp; energy cores.</p>
+                <div class="badge-pill">NEON SYNTH-SWAMP EDITION</div>
+                <h1 class="title">CRAZY FROG RIDER <span>2.5D</span></h1>
+                <p class="subtitle">Ride your electric-lime hover-bike down the synth-swamp highway. Dodge neon hazards,
+                    snag Golden Flies for combos, and smash through with Nitro Boost.</p>
 
                 <div class="form-group">
-                    <label for="playerName">PILOT CALLSIGN</label>
-                    <input type="text" id="playerName" maxlength="14" placeholder="Enter your name..." autocomplete="off">
+                    <label for="playerName">RIDER CALLSIGN</label>
+                    <input type="text" id="playerName" maxlength="14" placeholder="Enter your name..."
+                        autocomplete="off">
                 </div>
 
                 <div class="form-group">
                     <label>DIFFICULTY</label>
                     <div class="difficulty-row">
                         <button type="button" class="diff-btn" data-diff="cadet">Cadet</button>
-                        <button type="button" class="diff-btn active" data-diff="pilot">Pilot</button>
-                        <button type="button" class="diff-btn" data-diff="ace">Ace</button>
+                        <button type="button" class="diff-btn active" data-diff="pilot">Rider</button>
+                        <button type="button" class="diff-btn" data-diff="ace">Turbo</button>
                     </div>
                 </div>
 
                 <div class="controls-box">
-                    <span><strong>← ↑ ↓ →</strong> Arrow Keys to Fly</span>
-                    <span><strong>Space</strong> Fire Blaster</span>
-                    <span><strong>P</strong> Pause</span>
-                    <span><strong>M</strong> Music</span>
+                    <span><strong>WASD / ← ↑ ↓ →</strong> Steer</span>
+                    <span><strong>Space</strong> Nitro Boost</span>
+                    <span><strong>P / Esc</strong> Pause</span>
+                    <span><strong>M</strong> Audio</span>
                 </div>
+                <p class="mobile-hint">On mobile: drag/swipe anywhere or use the on-screen buttons.</p>
 
                 <div class="btn-row">
-                    <button id="startBtn" class="btn primary">LAUNCH MISSION</button>
+                    <button id="startBtn" class="btn primary">RIDE NOW</button>
                     <button id="openBoardBtn" class="btn secondary">LEADERBOARD</button>
                 </div>
             </div>
 
             <!-- 2. Pause Overlay -->
             <div class="overlay" id="pauseScreen">
-                <h2>MISSION PAUSED</h2>
-                <p class="subtitle">Press <strong>P</strong> or click Resume to continue.</p>
+                <h2>RIDE PAUSED</h2>
+                <p class="subtitle">Press <strong>P</strong>, <strong>Esc</strong>, or tap Resume to get back on the
+                    track.</p>
                 <div class="btn-row">
                     <button id="resumeBtn" class="btn primary">RESUME</button>
                     <button id="pauseRestartBtn" class="btn secondary">RESTART</button>
@@ -85,14 +119,18 @@
 
             <!-- 3. Game Over Overlay -->
             <div class="overlay" id="gameOverScreen">
-                <h2 class="danger">OUT OF HEARTS</h2>
+                <h2 class="danger">WIPEOUT!</h2>
                 <div class="rank-badge" id="rankBadge">RANK A</div>
+                <p class="new-record-banner hidden" id="newRecordBanner">★ NEW HIGH SCORE! ★</p>
                 <div class="stats-grid">
                     <div><span>FINAL SCORE</span><strong id="finalScore">0</strong></div>
-                    <div><span>DODGED</span><strong id="finalDodged">0</strong></div>
-                    <div><span>SECTOR REACHED</span><strong id="finalWave">1</strong></div>
+                    <div><span>HIGH SCORE</span><strong id="finalHighScore">0</strong></div>
+                    <div><span>FLIES</span><strong id="finalFlies">0</strong></div>
+                    <div><span>NEAR MISS</span><strong id="finalNearMiss">0</strong></div>
+                    <div><span>MAX COMBO</span><strong id="finalCombo">x1</strong></div>
+                    <div><span>ZONE</span><strong id="finalWave">1</strong></div>
                 </div>
-                <p class="save-status" id="saveStatus">Saving score...</p>
+                <p class="save-status" id="saveStatus">Score saved locally!</p>
                 <div class="btn-row">
                     <button id="restartBtn" class="btn primary">RESTART</button>
                     <button id="overHomeBtn" class="btn secondary">HOME</button>
@@ -102,20 +140,22 @@
 
             <!-- 4. Leaderboard Overlay -->
             <div class="overlay" id="leaderboardScreen">
-                <h2>GALACTIC LEADERBOARD</h2>
+                <h2>SYNTH-SWAMP LEADERBOARD</h2>
                 <div class="table-wrap">
                     <table>
                         <thead>
                             <tr>
                                 <th>#</th>
-                                <th>PILOT</th>
+                                <th>RIDER</th>
                                 <th>MODE</th>
                                 <th>SCORE</th>
                                 <th>DATE</th>
                             </tr>
                         </thead>
                         <tbody id="leaderboardBody">
-                            <tr><td colspan="5">Loading scores...</td></tr>
+                            <tr>
+                                <td colspan="5">Loading scores...</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
@@ -126,9 +166,7 @@
         </div>
     </div>
 
-    <!-- Floating Music Toggle -->
-    <button id="musicToggleBtn" class="music-toggle" type="button" title="Toggle music (M)">♪ Music: ON</button>
-
     <script src="game.js"></script>
 </body>
+
 </html>
