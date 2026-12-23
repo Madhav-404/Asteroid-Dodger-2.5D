@@ -52,6 +52,74 @@ const DIFFICULTIES = {
 let selectedDifficulty = 'pilot';
 let previousScreen = 'start';
 
+// Player Character Sprite
+const characterImg = new Image();
+characterImg.src = 'character.png';
+
+// YouTube Background Music (Crazy Frog - Axel F: k85mRPqvMbE)
+const YT_VIDEO_ID = 'k85mRPqvMbE';
+let ytPlayer = null;
+let ytReady = false;
+let musicEnabled = true;
+const musicToggleBtn = document.getElementById('musicToggleBtn');
+
+window.onYouTubeIframeAPIReady = function () {
+    ytPlayer = new YT.Player('ytPlayer', {
+        height: '1',
+        width: '1',
+        videoId: YT_VIDEO_ID,
+        playerVars: {
+            autoplay: 0,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            loop: 1,
+            playlist: YT_VIDEO_ID,
+            modestbranding: 1,
+            playsinline: 1,
+            rel: 0
+        },
+        events: {
+            onReady: () => {
+                ytReady = true;
+                ytPlayer.setVolume(60);
+                if (state === 'playing' && musicEnabled) {
+                    ytPlayer.playVideo();
+                }
+            },
+            onStateChange: (e) => {
+                if (e.data === YT.PlayerState.ENDED && musicEnabled && state === 'playing') {
+                    ytPlayer.seekTo(0);
+                    ytPlayer.playVideo();
+                }
+            }
+        }
+    });
+};
+
+function syncMusic() {
+    if (!ytReady || !ytPlayer) return;
+    try {
+        if (musicEnabled && state === 'playing') {
+            ytPlayer.unMute();
+            ytPlayer.playVideo();
+        } else {
+            ytPlayer.pauseVideo();
+        }
+    } catch {
+        // Ignore player state errors before user interaction
+    }
+}
+
+function toggleMusic() {
+    musicEnabled = !musicEnabled;
+    if (musicToggleBtn) {
+        musicToggleBtn.textContent = musicEnabled ? '♪ Music: ON' : '♪ Music: OFF';
+        musicToggleBtn.classList.toggle('muted', !musicEnabled);
+    }
+    syncMusic();
+}
+
 // Game State
 let state = 'menu'; // menu | playing | paused | gameover
 let keys = {};
@@ -232,6 +300,7 @@ function startGame() {
 
     showScreen(null);
     updateHUD();
+    syncMusic();
     lastTime = performance.now();
 }
 
@@ -304,6 +373,7 @@ function triggerGameOver() {
 
     const statusEl = document.getElementById('saveStatus');
     showScreen('over');
+    syncMusic();
 
     const pilotName = document.getElementById('playerName').value.trim() || 'Anonymous';
     const updated = saveStoredScore(pilotName, finalScore, DIFFICULTIES[selectedDifficulty].label);
@@ -657,7 +727,7 @@ function drawPlayerShip() {
     const sh = project(player.x, FLOOR_Y, player.z);
     const s = p.scale;
 
-    // Ground shadow directly beneath ship
+    // Ground shadow directly beneath character
     ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
     ctx.beginPath();
     ctx.ellipse(sh.x, sh.y, 44 * s, 10 * s, 0, 0, Math.PI * 2);
@@ -667,59 +737,39 @@ function drawPlayerShip() {
     ctx.translate(p.x, p.y);
     ctx.rotate(player.tilt);
 
-    // Twin Engine Thruster Glow
-    const flicker = 14 + Math.random() * 10;
-    ctx.fillStyle = '#38bdf8';
+    // Subtle energy jet glow under feet to match the high-speed corridor
+    const flicker = 12 + Math.random() * 10;
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
     ctx.beginPath();
-    ctx.moveTo(-18 * s, 14 * s);
-    ctx.lineTo(-10 * s, (14 + flicker) * s);
-    ctx.lineTo(-4 * s, 14 * s);
-    ctx.moveTo(4 * s, 14 * s);
-    ctx.lineTo(10 * s, (14 + flicker) * s);
-    ctx.lineTo(18 * s, 14 * s);
+    ctx.moveTo(-24 * s, 38 * s);
+    ctx.lineTo(-16 * s, (38 + flicker) * s);
+    ctx.lineTo(-8 * s, 38 * s);
+    ctx.moveTo(8 * s, 38 * s);
+    ctx.lineTo(16 * s, (38 + flicker) * s);
+    ctx.lineTo(24 * s, 38 * s);
     ctx.fill();
 
-    // Left & Right Wings (2.5D shaded)
-    ctx.fillStyle = '#1e3a8a';
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -34 * s);
-    ctx.lineTo(48 * s, 16 * s);
-    ctx.lineTo(18 * s, 14 * s);
-    ctx.lineTo(0, 6 * s);
-    ctx.lineTo(-18 * s, 14 * s);
-    ctx.lineTo(-48 * s, 16 * s);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // Draw custom character sprite (replacing the ship)
+    if (characterImg.complete && characterImg.naturalWidth > 0) {
+        const targetH = 104 * s;
+        const aspect = characterImg.naturalWidth / characterImg.naturalHeight;
+        const targetW = targetH * aspect;
+        ctx.drawImage(characterImg, -targetW / 2, -targetH / 2 - 4 * s, targetW, targetH);
+    } else {
+        // Fallback circle while image loads
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(0, 0, 32 * s, 0, Math.PI * 2);
+        ctx.fill();
+    }
 
-    // Center Fuselage
-    const bodyGrad = ctx.createLinearGradient(0, -34 * s, 0, 16 * s);
-    bodyGrad.addColorStop(0, '#e0f2fe');
-    bodyGrad.addColorStop(1, '#3b82f6');
-    ctx.fillStyle = bodyGrad;
-    ctx.beginPath();
-    ctx.moveTo(0, -38 * s);
-    ctx.lineTo(14 * s, 14 * s);
-    ctx.lineTo(0, 8 * s);
-    ctx.lineTo(-14 * s, 14 * s);
-    ctx.closePath();
-    ctx.fill();
-
-    // Cockpit Glass
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.ellipse(0, -10 * s, 5 * s, 11 * s, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Active Wingtip Blaster Cannons
+    // Active Side Blaster Cannons when gun power-up is equipped
     if (player.gunTime > 0) {
         ctx.fillStyle = '#fb923c';
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = 12;
         ctx.shadowColor = '#fb923c';
-        ctx.fillRect(-34 * s, -12 * s, 6 * s, 20 * s);
-        ctx.fillRect(28 * s, -12 * s, 6 * s, 20 * s);
+        ctx.fillRect(-46 * s, -10 * s, 7 * s, 24 * s);
+        ctx.fillRect(39 * s, -10 * s, 7 * s, 24 * s);
         ctx.shadowBlur = 0;
     }
 
@@ -729,7 +779,7 @@ function drawPlayerShip() {
         ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(0, -4 * s, 52 * s, 0, Math.PI * 2);
+        ctx.arc(0, -4 * s, 58 * s, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
     }
@@ -796,7 +846,7 @@ function loop(now) {
     requestAnimationFrame(loop);
 }
 
-// Keyboard Controls (Arrow Keys + Space Blaster + Pause)
+// Keyboard Controls (Arrow Keys + Space Blaster + Pause + Music)
 window.addEventListener('keydown', (e) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
         e.preventDefault(); // Prevent page scrolling
@@ -806,11 +856,16 @@ window.addEventListener('keydown', (e) => {
         if (state === 'playing') {
             state = 'paused';
             showScreen('pause');
+            syncMusic();
         } else if (state === 'paused') {
             state = 'playing';
             showScreen(null);
+            syncMusic();
             lastTime = performance.now();
         }
+    }
+    if (e.key.toLowerCase() === 'm') {
+        toggleMusic();
     }
 });
 
@@ -833,12 +888,17 @@ document.getElementById('restartBtn').addEventListener('click', startGame);
 document.getElementById('resumeBtn').addEventListener('click', () => {
     state = 'playing';
     showScreen(null);
+    syncMusic();
     lastTime = performance.now();
 });
 document.getElementById('quitBtn').addEventListener('click', () => {
     state = 'menu';
     showScreen('start');
+    syncMusic();
 });
+if (musicToggleBtn) {
+    musicToggleBtn.addEventListener('click', toggleMusic);
+}
 document.getElementById('openBoardBtn').addEventListener('click', () => loadLeaderboard('start'));
 document.getElementById('overBoardBtn').addEventListener('click', () => loadLeaderboard('over'));
 document.getElementById('closeBoardBtn').addEventListener('click', () => showScreen(previousScreen));
